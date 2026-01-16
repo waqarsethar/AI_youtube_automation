@@ -1,0 +1,42 @@
+# The automation trigger
+name: Check YouTube and Transcribe
+
+on:
+  schedule:
+    - cron: '0 * * * *' # Runs every hour
+  workflow_dispatch: # Allows manual trigger for testing
+
+jobs:
+  run-bot:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # Required to commit state.json back to repo
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.10'
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+
+      - name: Run Automation
+        env:
+          EMAIL_SENDER: ${{ secrets.EMAIL_SENDER }}
+          EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
+          EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}
+          CHANNEL_ID: ${{ secrets.CHANNEL_ID }} # e.g., UCxxxxxxxxxxxxxx
+        run: python main.py
+
+      - name: Commit State Change
+        run: |
+          git config --global user.name "GitHub Action Bot"
+          git config --global user.email "actions@github.com"
+          git add data/state.json
+          # Only commit if state.json has changed
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Update last processed video" && git push)
